@@ -1,0 +1,154 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  FileText,
+  Presentation,
+  Target,
+  Headphones,
+  NotebookPen,
+  GraduationCap,
+  CalendarDays,
+  Languages,
+  Microscope,
+  Sparkles,
+  LayoutDashboard,
+  Database,
+  Cpu,
+  Menu,
+  X,
+} from 'lucide-react';
+import { apiFetch, HealthInfo } from '@/lib/api';
+
+const NAV_ITEMS = [
+  { href: '/', label: 'Bosh sahifa', icon: LayoutDashboard },
+  { href: '/documents', label: '1. AI Document Creator', icon: FileText },
+  { href: '/presentations', label: '2. AI Presentation Maker', icon: Presentation },
+  { href: '/exams', label: '3. AI Exam Preparation', icon: Target },
+  { href: '/audio', label: '4. AI Audio Teacher', icon: Headphones },
+  { href: '/notes', label: '5. AI Smart Notes', icon: NotebookPen },
+  { href: '/tutor', label: '6. AI Personal Tutor', icon: GraduationCap },
+  { href: '/planner', label: '7. AI Student Planner', icon: CalendarDays },
+  { href: '/translator', label: '8. AI Translator', icon: Languages },
+  { href: '/research', label: '9. AI Research Assistant', icon: Microscope },
+  { href: '/skills', label: '10. AI Language & Skills', icon: Sparkles },
+];
+
+export default function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    apiFetch<HealthInfo>('/health')
+      .then(setHealth)
+      .catch(() => setHealth(null));
+  }, []);
+
+  const SidebarContent = (
+    <div className="flex flex-col h-full bg-slate-950/95 border-r border-slate-800/80 w-72">
+      <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <GraduationCap className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <div className="font-bold text-lg tracking-tight text-white">FazaF AI</div>
+            <div className="text-[11px] text-slate-400">Talabalar Platformasi</div>
+          </div>
+        </Link>
+        <button
+          onClick={() => setMobileOpen(false)}
+          className="lg:hidden p-1.5 text-slate-400 hover:text-white"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                active
+                  ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80 border border-transparent'
+              }`}
+            >
+              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-400' : 'text-slate-500'}`} />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="p-4 border-t border-slate-800/80 space-y-2 text-xs bg-slate-900/40">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-slate-400">
+            <Database className="w-3.5 h-3.5 text-emerald-400" />
+            Baza:
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-full font-medium ${
+              health?.database === 'mongodb'
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                : health
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'bg-rose-500/15 text-rose-300'
+            }`}
+          >
+            {health?.database === 'mongodb'
+              ? 'MongoDB Ulangan'
+              : health
+              ? 'Local Fallback'
+              : 'Offline'}
+          </span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-slate-400">
+            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+            AI Engine:
+          </span>
+          <span className="text-slate-300 font-mono text-[11px] truncate max-w-[130px]">
+            {health?.ai?.provider || '...'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#070b14] text-slate-100">
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{SidebarContent}</aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <div className="relative z-10 h-full">{SidebarContent}</div>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="lg:hidden sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <span className="font-bold text-white">FazaF AI Platform</span>
+          <div className="w-9" />
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+      </div>
+    </div>
+  );
+}

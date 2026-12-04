@@ -1,0 +1,16 @@
+{
+  "name": "fazaf-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FazaF — Talabalar uchun ko'p funksiyali AI Ta'lim Platformasi",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "start": "concurrently -n API,WEB -c cyan,magenta \"npm --prefix backend run start\" \"npm --prefix frontend run start\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
