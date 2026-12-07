@@ -26,7 +26,7 @@ function getGeminiConfig(role: AIRole = 'default'): { apiKey?: string; model: st
 
   return {
     apiKey: roleKeyMap[role],
-    model: roleModelMap[role] || 'gemini-2.5-flash',
+    model: roleModelMap[role] || 'gemini-3-pro',
   };
 }
 
@@ -59,21 +59,30 @@ export async function generateText(
   try {
     if (status.provider === 'gemini') {
       const { apiKey, model } = getGeminiConfig(role);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.75 },
-        }),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      const modelsToTry = Array.from(new Set([model, 'gemini-2.5-pro', 'gemini-2.5-flash']));
+      for (const candidateModel of modelsToTry) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.75 },
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            candidates?: { content?: { parts?: { text?: string }[] } }[];
+          };
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) return text;
+        } else {
+          const errText = await res.text().catch(() => '');
+          console.error(`Gemini (${candidateModel}) failed [${res.status}]:`, errText.slice(0, 200));
+        }
+      }
+      return null;
     }
 
     if (status.provider === 'openai') {
