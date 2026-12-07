@@ -45,6 +45,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string; avatar?: string } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
     apiFetch<HealthInfo>('/health')
@@ -55,6 +56,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if (saved) setUser(JSON.parse(saved));
     } catch {
       // ignore
+    } finally {
+      setAuthChecked(true);
     }
   }, []);
 
@@ -82,7 +85,36 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
-          return (
+          if (pathname === '/auth/callback') {
+    return <>{children}</>;
+  }
+
+  if (authChecked && !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#070b14] text-slate-100 p-6">
+        <div className="w-full max-w-md rounded-3xl bg-slate-900/80 border border-slate-800 p-8 text-center space-y-6 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <GraduationCap className="w-8 h-8 text-white" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-white">FazaF AI Platformasiga xush kelibsiz</h1>
+            <p className="text-sm text-slate-400">
+              Platformadan foydalanish uchun Google hisobingiz orqali tizimga kiring.
+            </p>
+          </div>
+          <a
+            href={`${API_URL}/auth/google`}
+            className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm transition shadow-lg"
+          >
+            <LogIn className="w-4 h-4" />
+            Google bilan kirish
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
             <Link
               key={item.href}
               href={item.href}
@@ -162,6 +194,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+
+  if (pathname === '/auth/callback') {
+    return <>{children}</>;
+  }
+
+  if (authChecked && !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#070b14] text-slate-100 p-6">
+        <div className="w-full max-w-md rounded-3xl bg-slate-900/80 border border-slate-800 p-8 text-center space-y-6 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <GraduationCap className="w-8 h-8 text-white" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-white">FazaF AI Platformasiga xush kelibsiz</h1>
+            <p className="text-sm text-slate-400">
+              Platformadan foydalanish uchun Google hisobingiz orqali tizimga kiring.
+            </p>
+          </div>
+          <a
+            href={`${API_URL}/auth/google`}
+            className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm transition shadow-lg"
+          >
+            <LogIn className="w-4 h-4" />
+            Google bilan kirish
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#070b14] text-slate-100">
