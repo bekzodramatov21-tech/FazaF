@@ -10,6 +10,7 @@ interface Slide {
   bullets: string[];
   speakerNotes: string;
   visualSuggestion: string;
+  imageUrl?: string;
 }
 
 interface PresItem {
@@ -191,6 +192,16 @@ export default function PresentationsPage() {
                       <div className="text-xs font-bold text-violet-400 mb-1">
                         Slayd {s.slideNumber}
                       </div>
+                      {s.imageUrl && (
+                        <div className="mb-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60">
+                          <img
+                            src={s.imageUrl}
+                            alt={s.title}
+                            loading="lazy"
+                            className="w-full h-40 object-cover"
+                          />
+                        </div>
+                      )}
                       <h3 className="font-semibold text-white text-base mb-2">{s.title}</h3>
                       <ul className="list-disc list-inside space-y-1 text-xs text-slate-300">
                         {s.bullets.map((b, i) => (

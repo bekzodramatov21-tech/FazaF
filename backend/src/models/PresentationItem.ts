@@ -6,6 +6,7 @@ export interface ISlide {
   bullets: string[];
   speakerNotes: string;
   visualSuggestion: string;
+  imageUrl?: string;
 }
 
 export interface IPresentationItem extends Document {

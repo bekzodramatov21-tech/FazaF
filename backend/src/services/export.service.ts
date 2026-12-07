@@ -170,6 +170,20 @@ export async function buildPptxBuffer(params: {
       color: palette.title,
     });
 
+    let imageData: string | null = null;
+    if (s.imageUrl) {
+      try {
+        const imgRes = await fetch(s.imageUrl, { signal: AbortSignal.timeout(8000) });
+        if (imgRes.ok) {
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          const mime = imgRes.headers.get('content-type') || 'image/jpeg';
+          imageData = `data:${mime};base64,${buf.toString('base64')}`;
+        }
+      } catch {
+        // Ignore image fetch failure so PPTX export still succeeds
+      }
+    }
+
     const bulletText = s.bullets.map((b) => ({
       text: b,
       options: { bullet: true, breakLine: true, color: palette.text, fontSize: 16 },
@@ -178,10 +192,20 @@ export async function buildPptxBuffer(params: {
     slide.addText(bulletText, {
       x: 0.7,
       y: 1.5,
-      w: 8.5,
+      w: imageData ? 4.8 : 8.5,
       h: 3.4,
       valign: 'top',
     });
+
+    if (imageData) {
+      slide.addImage({
+        data: imageData,
+        x: 5.7,
+        y: 1.5,
+        w: 3.7,
+        h: 3.2,
+      });
+    }
 
     slide.addText(`FazaF AI Presentation • ${params.topic}`, {
       x: 0.6,
