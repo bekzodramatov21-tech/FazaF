@@ -195,7 +195,7 @@ router.post('/google/token', async (req, res) => {
       picture?: string;
       aud?: string;
     };
-    const { clientId } = getGoogleConfig();
+    const { clientId } = getGoogleConfig(req);
     if (clientId && payload.aud !== clientId) {
       return res.status(401).json({ error: 'Token auditoriyasi mos emas' });
     }
