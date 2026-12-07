@@ -6,14 +6,30 @@ import { UserModel } from '../models/User';
 const router = Router();
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fazaf-dev-secret-change-in-prod';
-const FRONTEND_URL = process.env.FRONTEND_URL || process.env.CORS_ORIGIN || 'http://localhost:3000';
+const DEFAULT_FRONTEND_URL =
+  process.env.FRONTEND_URL ||
+  process.env.CORS_ORIGIN ||
+  'https://frontend-ecru-gamma-69.vercel.app';
 
-function getGoogleConfig() {
+function getRequestOrigin(req: { get: (name: string) => string | undefined; protocol: string }) {
+  const proto = req.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol || 'https';
+  const host = req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host') || 'localhost:5000';
+  return `${proto}://${host}`;
+}
+
+function resolveFrontendUrl(candidate?: string): string {
+  if (candidate && /^https?:\/\/[^/]+/i.test(candidate)) {
+    return candidate.replace(/\/+$/, '');
+  }
+  return DEFAULT_FRONTEND_URL.replace(/\/+$/, '');
+}
+
+function getGoogleConfig(req: { get: (name: string) => string | undefined; protocol: string }) {
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || '';
   const redirectUri =
     process.env.GOOGLE_REDIRECT_URI ||
-    `${process.env.BACKEND_URL || 'http://localhost:5000'}/api/auth/google/callback`;
+    `${process.env.BACKEND_URL || getRequestOrigin(req)}/api/auth/google/callback`;
   return { clientId, clientSecret, redirectUri };
 }
 
@@ -51,13 +67,17 @@ async function upsertGoogleUser(profile: { email: string; name: string; picture?
 }
 
 // 1. Redirect to Google OAuth consent screen
-router.get('/google', (_req, res) => {
-  const { clientId, redirectUri } = getGoogleConfig();
+router.get('/google', (req, res) => {
+  const { clientId, redirectUri } = getGoogleConfig(req);
   if (!clientId) {
     return res.status(500).json({
       error: 'GOOGLE_CLIENT_ID sozlanmagan (.env ga qo‘shing)',
     });
   }
+  const frontendUrl = resolveFrontendUrl(
+    (req.query.redirect as string | undefined) || req.get('origin') || req.get('referer')?.match(/^https?:\/\/[^/]+/i)?.[0]
+  );
+  const state = Buffer.from(JSON.stringify({ frontendUrl })).toString('base64url');
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -65,21 +85,35 @@ router.get('/google', (_req, res) => {
     scope: 'openid email profile',
     access_type: 'offline',
     prompt: 'select_account',
+    state,
   });
   res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
 });
 
 // 2. Google OAuth callback
 router.get('/google/callback', async (req, res) => {
+  let frontendUrl = resolveFrontendUrl();
   try {
-    const code = req.query.code as string | undefined;
-    if (!code) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=missing_code`);
+    const rawState = req.query.state as string | undefined;
+    if (rawState) {
+      try {
+        const parsed = JSON.parse(Buffer.from(rawState, 'base64url').toString('utf8')) as {
+          frontendUrl?: string;
+        };
+        frontendUrl = resolveFrontendUrl(parsed.frontendUrl);
+      } catch {
+        // ignore invalid state
+      }
     }
 
-    const { clientId, clientSecret, redirectUri } = getGoogleConfig();
+    const code = req.query.code as string | undefined;
+    if (!code) {
+      return res.redirect(`${frontendUrl}/auth/callback?error=missing_code`);
+    }
+
+    const { clientId, clientSecret, redirectUri } = getGoogleConfig(req);
     if (!clientId || !clientSecret) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=google_not_configured`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=google_not_configured`);
     }
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -95,19 +129,19 @@ router.get('/google/callback', async (req, res) => {
     });
 
     if (!tokenRes.ok) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=token_exchange_failed`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=token_exchange_failed`);
     }
 
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=no_access_token`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=no_access_token`);
     }
 
     const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
     if (!userRes.ok) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=userinfo_failed`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=userinfo_failed`);
     }
 
     const profile = (await userRes.json()) as {
@@ -116,7 +150,7 @@ router.get('/google/callback', async (req, res) => {
       picture?: string;
     };
     if (!profile.email) {
-      return res.redirect(`${FRONTEND_URL}/auth/callback?error=no_email`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=no_email`);
     }
 
     const user = await upsertGoogleUser({
@@ -132,10 +166,10 @@ router.get('/google/callback', async (req, res) => {
       email: user.email,
       ...(user.avatar ? { avatar: user.avatar } : {}),
     });
-    res.redirect(`${FRONTEND_URL}/auth/callback?${redirectParams.toString()}`);
+    res.redirect(`${frontendUrl}/auth/callback?${redirectParams.toString()}`);
   } catch (err) {
     res.redirect(
-      `${FRONTEND_URL}/auth/callback?error=${encodeURIComponent(String(err))}`
+      `${frontendUrl}/auth/callback?error=${encodeURIComponent(String(err))}`
     );
   }
 });

@@ -103,7 +103,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
           <a
-            href={`${API_URL}/auth/google`}
+            href={
+              typeof window !== 'undefined'
+                ? `${API_URL}/auth/google?redirect=${encodeURIComponent(window.location.origin)}`
+                : `${API_URL}/auth/google`
+            }
             className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm transition shadow-lg"
           >
             <LogIn className="w-4 h-4" />
@@ -184,7 +188,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : (
           <a
-            href={`${API_URL}/auth/google`}
+            href={
+              typeof window !== 'undefined'
+                ? `${API_URL}/auth/google?redirect=${encodeURIComponent(window.location.origin)}`
+                : `${API_URL}/auth/google`
+            }
             className="mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-xs transition"
           >
             <LogIn className="w-3.5 h-3.5" />
@@ -213,7 +221,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </p>
           </div>
           <a
-            href={`${API_URL}/auth/google`}
+            href={
+              typeof window !== 'undefined'
+                ? `${API_URL}/auth/google?redirect=${encodeURIComponent(window.location.origin)}`
+                : `${API_URL}/auth/google`
+            }
             className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-semibold text-sm transition shadow-lg"
           >
             <LogIn className="w-4 h-4" />
