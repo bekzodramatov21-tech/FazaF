@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Headphones, Play, Square, Loader2, Sparkles, Volume2 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, API_URL } from '@/lib/api';
 
 interface AudioRecord {
   _id: string;
@@ -23,6 +23,8 @@ export default function AudioPage() {
   const [style, setStyle] = useState('podcast');
   const [loading, setLoading] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     apiFetch<{ items: AudioRecord[] }>('/audio')
@@ -32,8 +34,9 @@ export default function AudioPage() {
       })
       .catch(() => {});
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
     };
   }, []);
@@ -56,20 +59,42 @@ export default function AudioPage() {
     }
   };
 
-  const togglePlay = () => {
-    if (!selected || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (speaking) {
-      window.speechSynthesis.cancel();
+  const togglePlay = async () => {
+    if (!selected) return;
+    if (speaking && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
       setSpeaking(false);
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(selected.payload.script);
-    utterance.lang = 'uz-UZ';
-    utterance.rate = 0.98;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+
+    setTtsLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/audio/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: selected.payload.script, lang: 'uz' }),
+      });
+      if (!res.ok) throw new Error('TTS xatoligi');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => {
+        setSpeaking(false);
+        URL.revokeObjectURL(url);
+      };
+      audio.onerror = () => {
+        setSpeaking(false);
+        URL.revokeObjectURL(url);
+      };
+      setSpeaking(true);
+      await audio.play();
+    } catch {
+      setSpeaking(false);
+    } finally {
+      setTtsLoading(false);
+    }
   };
 
   return (

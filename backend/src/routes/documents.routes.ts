@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { DocumentItemModel, IDocumentSection } from '../models/DocumentItem';
-import { generateJSON } from '../services/ai.service';
+import { buildTopicImageUrl, generateJSON } from '../services/ai.service';
 import { buildDocxBuffer, buildPdfBuffer } from '../services/export.service';
 import { createRecord, deleteRecordById, getRecordById, listRecords } from '../services/store.service';
 
@@ -12,6 +12,20 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   mustaqil_ish: 'Mustaqil ish',
   esse: 'Akademik esse',
   laboratoriya: 'Laboratoriya ishi',
+  maqola: 'Ilmiy maqola',
+  konspekt: 'Konspekt',
+  hisobot: 'Amaliyot hisoboti',
+};
+
+const DOC_TYPE_INSTRUCTIONS: Record<string, string> = {
+  referat: "Referat formatida: mavzuning dolzarbligi, nazariy asoslari, asosiy tahlil va xulosa.",
+  kurs_ishi: "Kurs ishi formatida: chuqur ilmiy tahlil, boblar, metodologiya, amaliy misollar va tavsiyalar.",
+  mustaqil_ish: "Mustaqil ish formatida: aniq savollar bo'yicha tizimli javoblar, faktlar va xulosalar.",
+  esse: "Akademik esse formatida: kuchli tezis, muallif pozitsiyasi, dalillar, qarshi fikrlar tahlili va yakuniy xulosa.",
+  laboratoriya: "Laboratoriya ishi formatida: ishning maqsadi, kerakli jihozlar/dasturlar, bajarish tartibi, olingan natijalar tahlili va xulosa.",
+  maqola: "Ilmiy maqola formatida: annotatsiya, kirish, tadqiqot usullari, natijalar va muhokama, xulosa.",
+  konspekt: "Konspekt formatida: eng muhim ta'riflar, qisqa va lo'nda punktlar, asosiy qoidalar va eslab qolish uchun kalit fikrlar.",
+  hisobot: "Amaliyot hisoboti formatida: bajarilgan ishlar, qo'llanilgan texnologiyalar, erishilgan natijalar va takliflar.",
 };
 
 interface GeneratedDocPayload {
@@ -54,23 +68,30 @@ router.post('/generate', async (req, res) => {
     }
 
     const typeLabel = DOC_TYPE_LABELS[docType] || 'Referat';
+    const typeInstruction = DOC_TYPE_INSTRUCTIONS[docType] || DOC_TYPE_INSTRUCTIONS.referat;
     const count = Math.min(Math.max(Number(sectionCount) || 3, 2), 6);
 
     const generated = await generateJSON<GeneratedDocPayload>(
       `Talaba uchun "${topic}" mavzusida ${typeLabel} (${language} tilida) tayyorla.
+Hujjat turi talabi: ${typeInstruction}
+DIQQAT: Hujjatni umumiy shablon gaplar bilan emas, aynan "${topic}" mavzusiga oid aniq faktlar, tushunchalar va misollar bilan yoz!
 JSON tuzilishi:
 {
   "title": "To'liq akademik sarlavha",
   "outline": ["1-bo'lim", "2-bo'lim", ...],
   "introduction": "Kirish qismi (kamida 2 ta batafsil xatboshi)",
   "sections": [
-    { "heading": "1-bo'lim nomi", "content": "Batafsil akademik matn..." }
+    {
+      "heading": "1-bo'lim nomi",
+      "content": "Batafsil akademik matn...",
+      "imagePrompt": "Short English prompt for an educational illustration matching this section"
+    }
   ],
   "conclusion": "Xulosa qismi",
   "bibliography": ["Manba 1", "Manba 2", "Manba 3"]
 }
 Bo'limlar soni: ${count} ta.`,
-      'Sen oliy ta’lim muassasalari talabalari uchun akademik hujjatlar yozuvchi professional AI assistentsan.',
+      'Sen oliy ta’lim muassasalari talabalari uchun mavzuga oid, chuqur va sifatli akademik hujjatlar yozuvchi professional AI assistentsan.',
       () => {
         const outline = Array.from({ length: count }, (_, i) => {
           const labels = [
@@ -99,8 +120,15 @@ Bo'limlar soni: ${count} ta.`,
             `O‘zbekiston Respublikasi Oliy ta’lim, fan va innovatsiyalar vazirligi ilmiy to‘plami, 2025.`,
           ],
         };
-      }
+      },
+      'documents'
     );
+
+    const coverImageUrl = buildTopicImageUrl(`${topic} ${typeLabel} academic cover illustration`, 1200, 600);
+    const sectionsWithImages = (generated.sections || []).map((sec) => ({
+      ...sec,
+      imageUrl: buildTopicImageUrl(sec.imagePrompt || `${topic} ${sec.heading}`, 960, 540),
+    }));
 
     const saved = await createRecord(DocumentItemModel, 'documents', {
       userId,
@@ -108,9 +136,10 @@ Bo'limlar soni: ${count} ta.`,
       docType,
       topic,
       language,
+      coverImageUrl,
       outline: generated.outline,
       introduction: generated.introduction,
-      sections: generated.sections,
+      sections: sectionsWithImages,
       conclusion: generated.conclusion,
       bibliography: generated.bibliography,
     });

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { DocumentItemModel } from '../models/DocumentItem';
 import { ExamSessionModel } from '../models/ExamSession';
 import { ModuleRecordModel } from '../models/ModuleRecord';
@@ -54,6 +55,47 @@ router.get('/audio', async (req, res) => {
     moduleType: 'audio',
   });
   res.json({ items });
+});
+
+const TTS_VOICES: Record<string, string> = {
+  uz: 'uz-UZ-MadinaNeural',
+  'uz-male': 'uz-UZ-SardorNeural',
+  ru: 'ru-RU-SvetlanaNeural',
+  en: 'en-US-JennyNeural',
+};
+
+router.post('/audio/tts', async (req, res) => {
+  try {
+    const { text, lang = 'uz', voice } = req.body as {
+      text?: string;
+      lang?: string;
+      voice?: string;
+    };
+    if (!text?.trim()) {
+      return res.status(400).json({ error: 'Matn kiritilishi shart' });
+    }
+
+    const selectedVoice = voice || TTS_VOICES[lang] || TTS_VOICES.uz;
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata(selectedVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+
+    const { audioStream } = tts.toStream(text.slice(0, 3000));
+    const buffers: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      buffers.push(Buffer.from(chunk));
+    }
+
+    if (buffers.length === 0) {
+      return res.status(502).json({ error: 'Ovoz yaratib bo‘lmadi' });
+    }
+
+    const combined = Buffer.concat(buffers);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', combined.length);
+    res.send(combined);
+  } catch (err) {
+    res.status(500).json({ error: 'TTS xatoligi', details: String(err) });
+  }
 });
 
 router.post('/audio/generate', async (req, res) => {

@@ -1,0 +1,27 @@
+{
+  "name": "edumind-ai-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EduMind AI — FazaF platformasi uchun Telegram ta'lim yordamchisi",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "axios": "^1.8.4",
+    "dotenv": "^16.4.7",
+    "grammy": "^1.35.1",
+    "mongoose": "^8.10.0",
+    "pino": "^9.6.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.8"
+  }
+}

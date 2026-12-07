@@ -1,11 +1,42 @@
+export type AIRole = 'default' | 'documents' | 'presentations' | 'tutor' | 'audio';
+
 export interface AIProviderStatus {
   provider: 'gemini' | 'openai' | 'ollama' | 'smart-offline';
   model: string;
 }
 
-export function getAIProviderStatus(): AIProviderStatus {
-  if (process.env.GEMINI_API_KEY) {
-    return { provider: 'gemini', model: process.env.AI_MODEL || 'gemini-2.5-flash' };
+function getGeminiConfig(role: AIRole = 'default'): { apiKey?: string; model: string } {
+  const roleKeyMap: Record<AIRole, string | undefined> = {
+    default: process.env.GEMINI_API_KEY,
+    documents: process.env.GEMINI_API_KEY_DOCS || process.env.GEMINI_API_KEY,
+    presentations: process.env.GEMINI_API_KEY_PRESENTATIONS || process.env.GEMINI_API_KEY,
+    tutor: process.env.GEMINI_API_KEY_TUTOR || process.env.GEMINI_API_KEY,
+    audio: process.env.GEMINI_API_KEY_AUDIO || process.env.GEMINI_API_KEY,
+  };
+
+  const roleModelMap: Record<AIRole, string | undefined> = {
+    default: process.env.AI_MODEL,
+    documents: process.env.AI_MODEL_DOCS || process.env.AI_MODEL_PRO || process.env.AI_MODEL,
+    presentations: process.env.AI_MODEL_PRESENTATIONS || process.env.AI_MODEL_PRO || process.env.AI_MODEL,
+    tutor: process.env.AI_MODEL_TUTOR || process.env.AI_MODEL,
+    audio: process.env.AI_MODEL_AUDIO || process.env.AI_MODEL,
+  };
+
+  return {
+    apiKey: roleKeyMap[role],
+    model: roleModelMap[role] || 'gemini-2.5-flash',
+  };
+}
+
+export function buildTopicImageUrl(prompt: string, width = 1024, height = 576): string {
+  const cleanPrompt = `${prompt}, clean modern educational illustration, high quality, vibrant, no text`;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=${width}&height=${height}&nologo=true`;
+}
+
+export function getAIProviderStatus(role: AIRole = 'default'): AIProviderStatus {
+  const gemini = getGeminiConfig(role);
+  if (gemini.apiKey) {
+    return { provider: 'gemini', model: gemini.model };
   }
   if (process.env.OPENAI_API_KEY) {
     return { provider: 'openai', model: process.env.AI_MODEL || 'gpt-4o-mini' };
@@ -16,20 +47,24 @@ export function getAIProviderStatus(): AIProviderStatus {
   return { provider: 'smart-offline', model: 'fazaf-academic-engine-v1' };
 }
 
-export async function generateText(prompt: string, systemPrompt?: string): Promise<string | null> {
-  const status = getAIProviderStatus();
+export async function generateText(
+  prompt: string,
+  systemPrompt?: string,
+  role: AIRole = 'default'
+): Promise<string | null> {
+  const status = getAIProviderStatus(role);
 
   try {
     if (status.provider === 'gemini') {
-      const apiKey = process.env.GEMINI_API_KEY!;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${status.model}:generateContent?key=${apiKey}`;
+      const { apiKey, model } = getGeminiConfig(role);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7 },
+          generationConfig: { temperature: 0.75 },
         }),
       });
       if (!res.ok) return null;
@@ -91,11 +126,13 @@ export async function generateText(prompt: string, systemPrompt?: string): Promi
 export async function generateJSON<T>(
   prompt: string,
   systemPrompt: string,
-  fallbackBuilder: () => T
+  fallbackBuilder: () => T,
+  role: AIRole = 'default'
 ): Promise<T> {
   const raw = await generateText(
     `${prompt}\n\nMUHIM: Faqat toza JSON qaytar, markdown code block (\`\`\`) ishlatma.`,
-    systemPrompt
+    systemPrompt,
+    role
   );
 
   if (raw) {

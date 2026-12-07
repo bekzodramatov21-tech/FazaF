@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ISlide, PresentationItemModel } from '../models/PresentationItem';
-import { generateJSON } from '../services/ai.service';
+import { buildTopicImageUrl, generateJSON } from '../services/ai.service';
 import { buildPptxBuffer } from '../services/export.service';
 import { createRecord, deleteRecordById, getRecordById, listRecords } from '../services/store.service';
 
@@ -99,15 +99,21 @@ JSON formati:
           slides,
           speechScript: `Assalomu alaykum hurmatli ustozlar va talabalar! Bugungi taqdimotim "${topic}" mavzusiga bag‘ishlangan. Ushbu ${count} ta slayd davomida biz mavzuning nazariy asoslari, amaliy ahamiyati va zamonaviy yechimlarini ko‘rib chiqamiz. Yakunda esa asosiy xulosalar bilan bo‘lishaman.`,
         };
-      }
+      },
+      'presentations'
     );
+
+    const slidesWithImages = (generated.slides || []).map((s) => ({
+      ...s,
+      imageUrl: buildTopicImageUrl(s.visualSuggestion || `${topic} ${s.title}`, 1024, 576),
+    }));
 
     const saved = await createRecord(PresentationItemModel, 'presentations', {
       userId,
       topic,
       slideCount: count,
       theme,
-      slides: generated.slides,
+      slides: slidesWithImages,
       speechScript: generated.speechScript,
     });
 

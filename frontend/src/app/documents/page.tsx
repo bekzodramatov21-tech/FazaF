@@ -10,9 +10,10 @@ interface DocItem {
   docType: string;
   topic: string;
   language: string;
+  coverImageUrl?: string;
   outline: string[];
   introduction: string;
-  sections: { heading: string; content: string }[];
+  sections: { heading: string; content: string; imageUrl?: string }[];
   conclusion: string;
   bibliography: string[];
   createdAt: string;
@@ -99,6 +100,9 @@ export default function DocumentsPage() {
             <option value="mustaqil_ish">Mustaqil ish</option>
             <option value="esse">Akademik esse</option>
             <option value="laboratoriya">Laboratoriya ishi</option>
+            <option value="maqola">Ilmiy maqola</option>
+            <option value="konspekt">Konspekt</option>
+            <option value="hisobot">Amaliyot hisoboti</option>
           </select>
         </div>
         <div className="md:col-span-2">
@@ -177,6 +181,20 @@ export default function DocumentsPage() {
         <div className="lg:col-span-8">
           {selected ? (
             <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 space-y-6">
+              {selected.coverImageUrl && (
+                <div className="relative w-full h-52 rounded-2xl overflow-hidden border border-slate-800">
+                  <img
+                    src={selected.coverImageUrl}
+                    alt={selected.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent flex items-end p-5">
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-medium uppercase">
+                      {selected.docType.replace('_', ' ')}
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
                 <h2 className="text-xl font-bold text-white">{selected.title}</h2>
                 <div className="flex gap-2">
@@ -212,8 +230,18 @@ export default function DocumentsPage() {
               </div>
 
               {selected.sections?.map((sec, idx) => (
-                <div key={idx}>
-                  <h3 className="text-base font-semibold text-white mb-2">{sec.heading}</h3>
+                <div key={idx} className="rounded-xl bg-slate-950/60 border border-slate-800/80 p-4 space-y-3">
+                  <h3 className="text-base font-semibold text-white">{sec.heading}</h3>
+                  {sec.imageUrl && (
+                    <div className="w-full h-48 rounded-xl overflow-hidden border border-slate-800">
+                      <img
+                        src={sec.imageUrl}
+                        alt={sec.heading}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
                   <p className="text-sm text-slate-300 whitespace-pre-line leading-relaxed">
                     {sec.content}
                   </p>
