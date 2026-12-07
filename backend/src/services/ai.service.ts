@@ -1,4 +1,4 @@
-export type AIRole = 'default' | 'documents' | 'presentations' | 'tutor' | 'audio';
+export type AIRole = 'default' | 'documents' | 'presentations' | 'tutor' | 'audio' | 'assistant';
 
 export interface AIProviderStatus {
   provider: 'gemini' | 'openai' | 'ollama' | 'smart-offline';
@@ -12,6 +12,7 @@ function getGeminiConfig(role: AIRole = 'default'): { apiKey?: string; model: st
     presentations: process.env.GEMINI_API_KEY_PRESENTATIONS || process.env.GEMINI_API_KEY,
     tutor: process.env.GEMINI_API_KEY_TUTOR || process.env.GEMINI_API_KEY,
     audio: process.env.GEMINI_API_KEY_AUDIO || process.env.GEMINI_API_KEY,
+    assistant: process.env.GEMINI_API_KEY_ASSISTANT || process.env.GEMINI_API_KEY,
   };
 
   const roleModelMap: Record<AIRole, string | undefined> = {
@@ -20,6 +21,7 @@ function getGeminiConfig(role: AIRole = 'default'): { apiKey?: string; model: st
     presentations: process.env.AI_MODEL_PRESENTATIONS || process.env.AI_MODEL_PRO || process.env.AI_MODEL,
     tutor: process.env.AI_MODEL_TUTOR || process.env.AI_MODEL,
     audio: process.env.AI_MODEL_AUDIO || process.env.AI_MODEL,
+    assistant: process.env.AI_MODEL_ASSISTANT || 'gemini-3-pro',
   };
 
   return {

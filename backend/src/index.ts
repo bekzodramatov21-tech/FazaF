@@ -11,6 +11,7 @@ import tutorRoutes from './routes/tutor.routes';
 import plannerRoutes from './routes/planner.routes';
 import modulesRoutes from './routes/modules.routes';
 import authRoutes from './routes/auth.routes';
+import assistantRoutes from './routes/assistant.routes';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -34,6 +35,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/assistant', assistantRoutes);
 app.use('/api/documents', documentsRoutes);
 app.use('/api/presentations', presentationsRoutes);
 app.use('/api/exams', examsRoutes);
