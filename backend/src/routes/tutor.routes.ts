@@ -50,7 +50,16 @@ router.post('/chat', async (req, res) => {
         ? 'Respond in English.'
         : 'O‘zbek tilida sodda va bosqichma-bosqich tushuntir.';
 
-    const prompt = `${contextText ? `Kontekst (talaba yuklagan material):\n${contextText.slice(0, 3000)}\n\n` : ''}Fan: ${subject}
+    const existing = chatId
+      ? await getRecordById(TutorChatModel, 'tutor_chats', chatId)
+      : null;
+    const prevMessages = existing ? ((existing.messages as ITutorMessage[]) || []) : [];
+    const recentHistory = prevMessages
+      .slice(-6)
+      .map((m) => `${m.role === 'user' ? 'Talaba' : 'Repetitor'}: ${m.content}`)
+      .join('\n');
+
+    const prompt = `${contextText ? `Kontekst (talaba yuklagan material):\n${contextText.slice(0, 3000)}\n\n` : ''}${recentHistory ? `Oldingi suhbat:\n${recentHistory}\n\n` : ''}Fan: ${subject}
 Talabaning savoli: ${message}
 ${langInstruction}
 Agar masala bo'lsa, bosqichma-bosqich yechimini ko'rsat. Tushunarsiz joylari bo'lmasin.`;
@@ -58,7 +67,8 @@ Agar masala bo'lsa, bosqichma-bosqich yechimini ko'rsat. Tushunarsiz joylari bo'
     const aiReply =
       (await generateText(
         prompt,
-        `Sen talabaning shaxsiy AI repetitorisan (${subject} fani bo'yicha). Har doim aniq, misollar bilan va do'stona tushuntirasan.`
+        `Sen talabaning shaxsiy AI repetitorisan (${subject} fani bo'yicha). Har doim aniq, misollar bilan va do'stona tushuntirasan.`,
+        'tutor'
       )) ||
       `📚 **${subject} — Bosqichma-bosqich tushuntirish**\n\nSavolingiz: *"${message}"*\n\n1️⃣ **Asosiy tushuncha:** Ushbu mavzuni tushunish uchun avval berilgan shartlarni va asosiy qoidani ajratib olamiz.\n2️⃣ **Yechim / Tahlil bosqichi:** ${subject} qonuniyatlariga ko‘ra, masala mantiqiy ketma-ketlikda yechiladi. Agar bu formulali masala bo‘lsa, noma’lumni ajratib, ma’lum qiymatlarni o‘rniga qo‘yamiz.\n3️⃣ **Amaliy misol va xulosa:** Tushunarliroq bo‘lishi uchun har bir qadamni tekshirib chiqing. Agar yana boshqacha usulda tushuntirish kerak bo‘lsa, "boshqacha tushuntir" deb yozing!`;
 
@@ -69,15 +79,11 @@ Agar masala bo'lsa, bosqichma-bosqich yechimini ko'rsat. Tushunarsiz joylari bo'
       createdAt: new Date(),
     };
 
-    if (chatId) {
-      const existing = await getRecordById(TutorChatModel, 'tutor_chats', chatId);
-      if (existing) {
-        const prevMessages = (existing.messages as ITutorMessage[]) || [];
-        const updated = await updateRecordById(TutorChatModel, 'tutor_chats', chatId, {
-          messages: [...prevMessages, userMsg, assistantMsg],
-        });
-        return res.json({ item: updated, reply: aiReply });
-      }
+    if (existing && chatId) {
+      const updated = await updateRecordById(TutorChatModel, 'tutor_chats', chatId, {
+        messages: [...prevMessages, userMsg, assistantMsg],
+      });
+      return res.json({ item: updated, reply: aiReply });
     }
 
     const created = await createRecord(TutorChatModel, 'tutor_chats', {

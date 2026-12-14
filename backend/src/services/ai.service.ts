@@ -26,7 +26,7 @@ function getGeminiConfig(role: AIRole = 'default'): { apiKey?: string; model: st
 
   return {
     apiKey: roleKeyMap[role],
-    model: roleModelMap[role] || 'gemini-3-pro',
+    model: roleModelMap[role] || 'gemini-2.5-flash',
   };
 }
 
@@ -49,26 +49,48 @@ export function getAIProviderStatus(role: AIRole = 'default'): AIProviderStatus 
   return { provider: 'smart-offline', model: 'fazaf-academic-engine-v1' };
 }
 
+export interface GenerateTextOptions {
+  jsonMode?: boolean;
+  temperature?: number;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+}
+
 export async function generateText(
   prompt: string,
   systemPrompt?: string,
-  role: AIRole = 'default'
+  role: AIRole = 'default',
+  options: GenerateTextOptions = {}
 ): Promise<string | null> {
   const status = getAIProviderStatus(role);
+  const {
+    jsonMode = false,
+    temperature = 0.7,
+    maxOutputTokens = 4096,
+    timeoutMs = 45000,
+  } = options;
 
   try {
     if (status.provider === 'gemini') {
       const { apiKey, model } = getGeminiConfig(role);
-      const modelsToTry = Array.from(new Set([model, 'gemini-2.5-pro', 'gemini-2.5-flash']));
+      const modelsToTry = Array.from(new Set([model, 'gemini-2.5-flash', 'gemini-2.5-pro']));
       for (const candidateModel of modelsToTry) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`;
+        const generationConfig: Record<string, unknown> = {
+          temperature,
+          maxOutputTokens,
+        };
+        if (jsonMode) {
+          generationConfig.responseMimeType = 'application/json';
+        }
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(timeoutMs),
           body: JSON.stringify({
             systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.75 },
+            generationConfig,
           }),
         });
         if (res.ok) {
@@ -87,20 +109,26 @@ export async function generateText(
 
     if (status.provider === 'openai') {
       const baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+      const body: Record<string, unknown> = {
+        model: status.model,
+        messages: [
+          ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+          { role: 'user', content: prompt },
+        ],
+        temperature,
+        max_tokens: maxOutputTokens,
+      };
+      if (jsonMode) {
+        body.response_format = { type: 'json_object' };
+      }
       const res = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
         },
-        body: JSON.stringify({
-          model: status.model,
-          messages: [
-            ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
-            { role: 'user', content: prompt },
-          ],
-          temperature: 0.7,
-        }),
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify(body),
       });
       if (!res.ok) return null;
       const data = (await res.json()) as {
@@ -114,9 +142,11 @@ export async function generateText(
       const res = await fetch(`${ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(timeoutMs),
         body: JSON.stringify({
           model: status.model,
           stream: false,
+          ...(jsonMode ? { format: 'json' } : {}),
           messages: [
             ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
             { role: 'user', content: prompt },
@@ -141,9 +171,10 @@ export async function generateJSON<T>(
   role: AIRole = 'default'
 ): Promise<T> {
   const raw = await generateText(
-    `${prompt}\n\nMUHIM: Faqat toza JSON qaytar, markdown code block (\`\`\`) ishlatma.`,
+    `${prompt}\n\nMUHIM: Faqat toza va yaroqli JSON qaytar, markdown code block (\`\`\`) yoki qo'shimcha izoh yozma.`,
     systemPrompt,
-    role
+    role,
+    { jsonMode: true, temperature: 0.4, maxOutputTokens: 8192 }
   );
 
   if (raw) {
@@ -153,9 +184,26 @@ export async function generateJSON<T>(
         .replace(/^```\s*/i, '')
         .replace(/```\s*$/i, '')
         .trim();
-      return JSON.parse(cleaned) as T;
-    } catch {
-      // fallback if JSON parsing fails
+
+      const firstBrace = cleaned.indexOf('{');
+      const firstBracket = cleaned.indexOf('[');
+      let jsonSlice = cleaned;
+
+      if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+        const lastBracket = cleaned.lastIndexOf(']');
+        if (lastBracket > firstBracket) {
+          jsonSlice = cleaned.slice(firstBracket, lastBracket + 1);
+        }
+      } else if (firstBrace !== -1) {
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (lastBrace > firstBrace) {
+          jsonSlice = cleaned.slice(firstBrace, lastBrace + 1);
+        }
+      }
+
+      return JSON.parse(jsonSlice) as T;
+    } catch (err) {
+      console.warn('[AI] JSON parse xatoligi, fallback ishlatiladi:', err);
     }
   }
 

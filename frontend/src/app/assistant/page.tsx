@@ -48,12 +48,14 @@ export default function AssistantPage() {
 
   const fetchStatus = async () => {
     try {
-      const data = await apiFetch<{
+      const res = await fetch('/api/assistant/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
         remainingImages: number;
         maxImages: number;
         remainingSeconds: number;
         model: string;
-      }>('/api/assistant/status');
+      };
       setRemainingImages(data.remainingImages);
       setMaxImages(data.maxImages);
       setRemainingSeconds(data.remainingSeconds);
@@ -137,12 +139,9 @@ export default function AssistantPage() {
         role: m.role,
         text: m.text,
       }));
-      const res = await apiFetch<{
-        reply: string;
-        model: string;
-        remainingImages: number;
-      }>('/api/assistant/chat', {
+      const response = await fetch('/api/assistant/chat', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: userText,
           imageBase64: sentImageBase64 || undefined,
@@ -150,6 +149,15 @@ export default function AssistantPage() {
           history,
         }),
       });
+      const res = (await response.json()) as {
+        reply: string;
+        model: string;
+        remainingImages: number;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(res.error || 'Server bilan bog‘lanishda xatolik');
+      }
 
       setRemainingImages(res.remainingImages);
       if (res.model) setModelName(res.model);

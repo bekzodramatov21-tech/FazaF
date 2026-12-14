@@ -34,7 +34,7 @@ async function callGeminiAssistant(params: {
   }
 
   const primaryModel = process.env.AI_MODEL_ASSISTANT || 'gemini-3-pro';
-  const modelsToTry = [primaryModel, 'gemini-2.5-pro'];
+  const modelsToTry = Array.from(new Set([primaryModel, 'gemini-3-pro', 'gemini-2.5-pro', 'gemini-2.5-flash']));
 
   const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = [];
   for (const h of (params.history || []).slice(-12)) {
@@ -64,6 +64,7 @@ async function callGeminiAssistant(params: {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         systemInstruction: {
           parts: [
@@ -84,7 +85,8 @@ async function callGeminiAssistant(params: {
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) return { reply: text, model };
     } else {
-      lastErr = `Gemini (${model}) xatosi: ${res.status}`;
+      const errBody = await res.text().catch(() => '');
+      lastErr = `Gemini (${model}) xatosi: ${res.status} ${errBody.slice(0, 150)}`;
     }
   }
 
