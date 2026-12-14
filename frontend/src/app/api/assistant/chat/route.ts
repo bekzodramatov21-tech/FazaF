@@ -31,7 +31,14 @@ export async function POST(req: NextRequest) {
 
     const primaryModel = process.env.AI_MODEL_ASSISTANT || 'gemini-3-pro';
     const modelsToTry = Array.from(
-      new Set([primaryModel, 'gemini-3-pro', 'gemini-2.5-pro', 'gemini-2.5-flash'])
+      new Set([
+        primaryModel,
+        'gemini-3-pro',
+        'gemini-3-pro-preview',
+        'gemini-3.0-pro',
+        'gemini-3-flash',
+        'gemini-3-flash-preview',
+      ])
     );
 
     const contents: Array<{ role: string; parts: Array<Record<string, unknown>> }> = [];
