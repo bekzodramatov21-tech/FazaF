@@ -1,8 +1,14 @@
 import { Router } from 'express';
-import { ISlide, PresentationItemModel } from '../models/PresentationItem';
+import { ISlide, PresentationItemModel, PresentationTheme } from '../models/PresentationItem';
 import { buildTopicImageUrl, generateJSON } from '../services/ai.service';
 import { buildPptxBuffer } from '../services/export.service';
-import { createRecord, deleteRecordById, getRecordById, listRecords } from '../services/store.service';
+import {
+  createRecord,
+  deleteRecordById,
+  getRecordById,
+  listRecords,
+  updateRecordById,
+} from '../services/store.service';
 
 const router = Router();
 
@@ -31,7 +37,7 @@ router.post('/generate', async (req, res) => {
     } = req.body as {
       topic?: string;
       slideCount?: number;
-      theme?: 'indigo' | 'emerald' | 'slate' | 'amber';
+      theme?: PresentationTheme;
       userId?: string;
     };
 
@@ -120,6 +126,127 @@ JSON formati:
     res.status(201).json({ item: saved });
   } catch (err) {
     res.status(500).json({ error: 'Taqdimot yaratishda xatolik', details: String(err) });
+  }
+});
+
+router.post('/enhance', async (req, res) => {
+  try {
+    const {
+      topic,
+      theme = 'indigo',
+      slides = [],
+      userId = 'demo-student',
+    } = req.body as {
+      topic?: string;
+      theme?: PresentationTheme;
+      slides?: Array<{ title?: string; bullets?: string[] }>;
+      userId?: string;
+    };
+
+    if (!topic?.trim() || !Array.isArray(slides) || slides.length === 0) {
+      return res
+        .status(400)
+        .json({ error: 'Mavzu va kamida 1 ta slayd ma’lumoti kiritilishi shart' });
+    }
+
+    const cleanedSlides = slides.map((s, idx) => ({
+      slideNumber: idx + 1,
+      title: (s.title || `Slayd ${idx + 1}`).trim(),
+      bullets: (s.bullets || []).map((b) => b.trim()).filter(Boolean),
+    }));
+
+    const enhanced = await generateJSON<GeneratedPresentation>(
+      `Foydalanuvchi "${topic}" mavzusida quyidagi slaydlarni yozdi:
+${JSON.stringify(cleanedSlides, null, 2)}
+
+Vazifa: Har bir slaydning mazmunini saqlagan holda, matnlarni professional, ravon va taqdimotga mos qisqa punktlarga (bullets) to'g'rilab boyit, har bir slayd uchun mos layout ("cover", "split-right", "split-left", "cards", "closing"), spiker izohi (speakerNotes) va vizual tavsiya (visualSuggestion) hamda umumiy himoya nutqini (speechScript) yarat.
+JSON formati:
+{
+  "slides": [
+    {
+      "slideNumber": 1,
+      "title": "To'g'rilangan sarlavha",
+      "bullets": ["Punkt 1", "Punkt 2", "Punkt 3"],
+      "speakerNotes": "Spiker uchun izoh",
+      "visualSuggestion": "Rasm yoki infografika tavsiyasi",
+      "layout": "cover"
+    }
+  ],
+  "speechScript": "Himoya uchun to'liq nutq matni"
+}`,
+      'Sen foydalanuvchi yozgan slayd matnlarini tahrirlab, professional va chiroyli taqdimotga aylantiruvchi AI muharrir va dizaynersan.',
+      () => ({
+        slides: cleanedSlides.map((s, idx) => ({
+          slideNumber: idx + 1,
+          title: s.title,
+          bullets:
+            s.bullets.length > 0
+              ? s.bullets
+              : [`${s.title} bo‘yicha asosiy tahlil va muhim nuqtalar`],
+          speakerNotes: `${idx + 1}-slayd ("${s.title}") bo‘yicha asosiy fikrlarni misollar bilan tushuntiring.`,
+          visualSuggestion: `${topic} ${s.title} minimalistik infografika`,
+          layout:
+            idx === 0
+              ? 'cover'
+              : idx === cleanedSlides.length - 1
+              ? 'closing'
+              : idx % 3 === 1
+              ? 'split-right'
+              : idx % 3 === 2
+              ? 'split-left'
+              : 'cards',
+        })),
+        speechScript: `Assalomu alaykum! Bugungi "${topic}" mavzusidagi taqdimotimizda ${cleanedSlides.length} ta asosiy bo‘limni ko‘rib chiqamiz.`,
+      }),
+      'presentations'
+    );
+
+    const slidesWithImages = (enhanced.slides || []).map((s, idx) => ({
+      ...s,
+      slideNumber: idx + 1,
+      imageUrl: buildTopicImageUrl(s.visualSuggestion || `${topic} ${s.title}`, 1024, 576),
+    }));
+
+    const saved = await createRecord(PresentationItemModel, 'presentations', {
+      userId,
+      topic: topic.trim(),
+      slideCount: slidesWithImages.length,
+      theme,
+      slides: slidesWithImages,
+      speechScript: enhanced.speechScript,
+    });
+
+    res.status(201).json({ item: saved });
+  } catch (err) {
+    res.status(500).json({ error: 'Slaydlarni AI bilan bezatishda xatolik', details: String(err) });
+  }
+});
+
+router.patch('/:id', async (req, res) => {
+  try {
+    const { theme, slides, topic } = req.body as {
+      theme?: PresentationTheme;
+      slides?: ISlide[];
+      topic?: string;
+    };
+    const update: Record<string, unknown> = {};
+    if (theme) update.theme = theme;
+    if (slides) {
+      update.slides = slides;
+      update.slideCount = slides.length;
+    }
+    if (topic) update.topic = topic;
+
+    const updated = await updateRecordById(
+      PresentationItemModel,
+      'presentations',
+      req.params.id,
+      update
+    );
+    if (!updated) return res.status(404).json({ error: 'Taqdimot topilmadi' });
+    res.json({ item: updated });
+  } catch (err) {
+    res.status(500).json({ error: 'Taqdimotni yangilashda xatolik', details: String(err) });
   }
 });
 
