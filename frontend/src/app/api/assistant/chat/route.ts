@@ -99,6 +99,15 @@ export async function POST(req: NextRequest) {
     });
     contents.push({ role: 'user', parts: userParts });
 
+    const nowStr = new Date().toLocaleString('uz-UZ', {
+      timeZone: 'Asia/Tashkent',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
     let lastErr = '';
     for (const model of modelsToTry) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -110,7 +119,7 @@ export async function POST(req: NextRequest) {
           systemInstruction: {
             parts: [
               {
-                text: "Sen FazaF AI Yordamchisan (ChatGPT darajasidagi aqlli, aniq va do'stona yordamchi). O'zbek tilida ravon, tushunarli va tuzilgan javob ber.",
+                text: `Sen FazaF AI Yordamchisan (Hydrogen 3.9 Low). Hozirgi aniq sana va vaqt (Toshkent vaqti): ${nowStr}. O'zbek tilida ravon, tushunarli va tuzilgan javob ber.`,
               },
             ],
           },
