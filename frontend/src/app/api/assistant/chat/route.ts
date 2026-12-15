@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const MAX_IMAGES_PER_WINDOW = 3;
-const WINDOW_MS = 3 * 60 * 60 * 1000;
+const MAX_CREDITS_PER_WINDOW = 100;
+const WINDOW_MS = 4 * 60 * 60 * 1000;
+
+interface QuotaEntry {
+  used: number;
+  resetAt: number;
+}
+
+const quotaStore = new Map<string, QuotaEntry>();
+
+function getClientKey(req: NextRequest): string {
+  return (
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    'local-client'
+  );
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,6 +36,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Xabar yoki rasm yuboring' }, { status: 400 });
     }
 
+    const clientKey = getClientKey(req);
+    const now = Date.now();
+    let entry = quotaStore.get(clientKey);
+    if (!entry || entry.resetAt <= now) {
+      entry = { used: 0, resetAt: now + WINDOW_MS };
+      quotaStore.set(clientKey, entry);
+    }
+
+    const cost = (imageBase64 ? 25 : 0) + (message.length > 500 ? 4 : 2);
+    if (entry.used + cost > MAX_CREDITS_PER_WINDOW) {
+      const remainingSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      return NextResponse.json(
+        {
+          error: `Limit tugadi (Hydrogen 3.9 Low). ${Math.ceil(remainingSeconds / 60)} daqiqadan keyin yangilanadi.`,
+          remainingCredits: Math.max(0, MAX_CREDITS_PER_WINDOW - entry.used),
+          remainingSeconds,
+        },
+        { status: 429 }
+      );
+    }
+    entry.used += cost;
+
     const apiKey = process.env.GEMINI_API_KEY_ASSISTANT || process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
@@ -29,15 +66,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const primaryModel = process.env.AI_MODEL_ASSISTANT || 'gemini-3-pro';
+    const primaryModel = process.env.AI_MODEL_ASSISTANT || 'gemini-2.5-flash';
     const modelsToTry = Array.from(
       new Set([
         primaryModel,
-        'gemini-3-pro',
-        'gemini-3-pro-preview',
-        'gemini-3.0-pro',
+        'gemini-2.5-flash',
         'gemini-3-flash',
         'gemini-3-flash-preview',
+        'gemini-2.5-pro',
       ])
     );
 
@@ -91,10 +127,11 @@ export async function POST(req: NextRequest) {
         if (text) {
           return NextResponse.json({
             reply: text,
-            model,
-            remainingImages: MAX_IMAGES_PER_WINDOW,
-            maxImages: MAX_IMAGES_PER_WINDOW,
-            windowResetAt: new Date(Date.now() + WINDOW_MS).toISOString(),
+            model: 'Hydrogen 3.9 Low',
+            remainingImages: Math.max(0, Math.floor((MAX_CREDITS_PER_WINDOW - entry.used) / 25)),
+            maxImages: 4,
+            remainingCredits: Math.max(0, MAX_CREDITS_PER_WINDOW - entry.used),
+            windowResetAt: new Date(entry.resetAt).toISOString(),
           });
         }
       } else {

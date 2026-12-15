@@ -40,8 +40,8 @@ export default function AssistantPage() {
 
   const [remainingImages, setRemainingImages] = useState(3);
   const [maxImages, setMaxImages] = useState(3);
-  const [remainingSeconds, setRemainingSeconds] = useState(3 * 3600);
-  const [modelName, setModelName] = useState('gemini-3-pro');
+  const [remainingSeconds, setRemainingSeconds] = useState(4 * 3600);
+  const [modelName, setModelName] = useState('Hydrogen 3.9 Low');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
