@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { ISlide, PresentationItemModel, PresentationTheme } from '../models/PresentationItem';
-import { buildTopicImageUrl, generateJSON } from '../services/ai.service';
+import {
+  fetchTopicImageUrl,
+  fetchWikipediaSummary,
+  generateJSON,
+} from '../services/ai.service';
 import { buildPptxBuffer } from '../services/export.service';
 import {
   createRecord,
@@ -46,23 +50,30 @@ router.post('/generate', async (req, res) => {
     }
 
     const count = [5, 10, 15, 20].includes(Number(slideCount)) ? Number(slideCount) : 10;
+    const wikiFacts = await fetchWikipediaSummary(topic);
+    const wikiContext =
+      wikiFacts.length > 0
+        ? `\nMavzu bo'yicha real ma'lumotlar (Wikipedia):\n${wikiFacts.slice(0, 8).join(' ')}\n`
+        : '';
 
     const generated = await generateJSON<GeneratedPresentation>(
-      `"${topic}" mavzusida ${count} ta slayddan iborat professional o'zbekcha taqdimot yarat.
+      `"${topic}" mavzusida ${count} ta slayddan iborat chuqur, faktlarga boy professional o'zbekcha taqdimot yarat.${wikiContext}
+Har bir slaydda aniq faktlar, raqamlar, misollar va inglizcha qisqa "imageQuery" (Wikipedia/Wikimedia'dan rasm qidirish uchun 2-3 ta kalit so'z) bo'lsin.
 JSON formati:
 {
   "slides": [
     {
       "slideNumber": 1,
       "title": "Slayd sarlavhasi",
-      "bullets": ["Qisqa punkt 1", "Qisqa punkt 2", "Qisqa punkt 3"],
-      "speakerNotes": "Spiker uchun izoh",
-      "visualSuggestion": "Diagramma yoki rasm tavsiyasi"
+      "bullets": ["Aniq fakt yoki tahlil 1", "Aniq fakt 2", "Amaliy misol 3"],
+      "speakerNotes": "Spiker uchun batafsil izoh",
+      "visualSuggestion": "Diagramma yoki rasm tavsiyasi",
+      "imageQuery": "quantum computer processor"
     }
   ],
   "speechScript": "Himoya uchun to'liq nutq matni"
 }`,
-      'Sen talabalar uchun taqdimot va himoya nutqlarini tayyorlovchi AI dizayner va spikersan.',
+      'Sen talabalar uchun taqdimot va himoya nutqlarini tayyorlovchi AI dizayner va tadqiqotchisan.',
       () => {
         const templates = [
           'Kirish va mavzu dolzarbligi',
@@ -85,19 +96,38 @@ JSON formati:
               ? 'Xulosa va E’tiboringiz uchun rahmat!'
               : templates[idx % templates.length];
 
+          const fact1 = wikiFacts[idx % Math.max(wikiFacts.length, 1)];
+          const fact2 = wikiFacts[(idx + 1) % Math.max(wikiFacts.length, 1)];
+
           return {
             slideNumber: idx + 1,
             title,
-            bullets: [
-              `${topic} bo‘yicha ${idx + 1}-asosiy yo‘nalish va tahlil`,
-              `Amaliy ko‘rsatkichlar va muhim faktlar`,
-              `Talabalar va tadqiqotchilar uchun asosiy xulosa`,
-            ],
+            bullets: fact1
+              ? [
+                  fact1,
+                  ...(fact2 && fact2 !== fact1 ? [fact2] : []),
+                  `${topic} — ${title.toLowerCase()} bo‘yicha asosiy xulosa`,
+                ]
+              : [
+                  `${topic} bo‘yicha ${idx + 1}-asosiy yo‘nalish va tahlil`,
+                  `Amaliy ko‘rsatkichlar va muhim faktlar`,
+                  `Talabalar va tadqiqotchilar uchun asosiy xulosa`,
+                ],
             speakerNotes: `${idx + 1}-slayd: "${title}" qismini tushuntirayotganda asosiy urg‘uni amaliy misollarga qarating.`,
             visualSuggestion:
               idx % 2 === 0
                 ? 'Minimalistik infografika va blok-sxema'
                 : 'Taqqoslash jadvali va ikonka to‘plami',
+            layout:
+              idx === 0
+                ? 'cover'
+                : idx === count - 1
+                ? 'closing'
+                : idx % 3 === 1
+                ? 'split-right'
+                : idx % 3 === 2
+                ? 'split-left'
+                : 'cards',
           };
         });
 
@@ -109,10 +139,17 @@ JSON formati:
       'presentations'
     );
 
-    const slidesWithImages = (generated.slides || []).map((s) => ({
-      ...s,
-      imageUrl: buildTopicImageUrl(s.visualSuggestion || `${topic} ${s.title}`, 1024, 576),
-    }));
+    const slidesWithImages = await Promise.all(
+      (generated.slides || []).map(async (s) => {
+        const query =
+          (s as ISlide & { imageQuery?: string }).imageQuery || `${topic} ${s.title}`;
+        const imageUrl = await fetchTopicImageUrl(query);
+        return {
+          ...s,
+          imageUrl,
+        };
+      })
+    );
 
     const saved = await createRecord(PresentationItemModel, 'presentations', {
       userId,
@@ -201,11 +238,16 @@ JSON formati:
       'presentations'
     );
 
-    const slidesWithImages = (enhanced.slides || []).map((s, idx) => ({
-      ...s,
-      slideNumber: idx + 1,
-      imageUrl: buildTopicImageUrl(s.visualSuggestion || `${topic} ${s.title}`, 1024, 576),
-    }));
+    const slidesWithImages = await Promise.all(
+      (enhanced.slides || []).map(async (s, idx) => {
+        const imageUrl = await fetchTopicImageUrl(`${topic} ${s.title}`);
+        return {
+          ...s,
+          slideNumber: idx + 1,
+          imageUrl,
+        };
+      })
+    );
 
     const saved = await createRecord(PresentationItemModel, 'presentations', {
       userId,

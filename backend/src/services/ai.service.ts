@@ -35,6 +35,69 @@ export function buildTopicImageUrl(prompt: string, width = 1024, height = 576): 
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=${width}&height=${height}&nologo=true`;
 }
 
+export async function fetchTopicImageUrl(query: string): Promise<string | undefined> {
+  try {
+    const clean = query.replace(/[^\w\s\u0400-\u04FF]/g, ' ').trim();
+    if (!clean) return undefined;
+    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      clean
+    )}&gsrlimit=5&prop=pageimages&piprop=original|thumbnail&pithumbsize=1024&format=json&origin=*`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          { original?: { source?: string }; thumbnail?: { source?: string } }
+        >;
+      };
+    };
+    const pages = Object.values(data.query?.pages || {});
+    for (const p of pages) {
+      const src = p.thumbnail?.source || p.original?.source;
+      if (src && !src.endsWith('.svg')) {
+        return src;
+      }
+    }
+  } catch {
+    // Ignore image search failure
+  }
+  return undefined;
+}
+
+export async function fetchWikipediaSummary(topic: string): Promise<string[]> {
+  for (const lang of ['uz', 'en']) {
+    try {
+      const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        topic
+      )}&srlimit=1&format=json&origin=*`;
+      const sRes = await fetch(searchUrl, { signal: AbortSignal.timeout(5000) });
+      if (!sRes.ok) continue;
+      const sData = (await sRes.json()) as {
+        query?: { search?: Array<{ title?: string }> };
+      };
+      const title = sData.query?.search?.[0]?.title;
+      if (!title) continue;
+
+      const sumUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+        title
+      )}`;
+      const sumRes = await fetch(sumUrl, { signal: AbortSignal.timeout(5000) });
+      if (!sumRes.ok) continue;
+      const sumData = (await sumRes.json()) as { extract?: string };
+      if (sumData.extract) {
+        return sumData.extract
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 25);
+      }
+    } catch {
+      // Try next language
+    }
+  }
+  return [];
+}
+
 export function getAIProviderStatus(role: AIRole = 'default'): AIProviderStatus {
   const gemini = getGeminiConfig(role);
   if (gemini.apiKey) {
