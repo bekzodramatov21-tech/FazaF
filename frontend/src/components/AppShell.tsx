@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { PwaInstallButton } from './PwaInstallButton';
 import {
   FileText,
   Presentation,
@@ -199,6 +200,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             Google bilan kirish
           </a>
         )}
+        <div className="mt-3">
+          <PwaInstallButton />
+        </div>
       </div>
     </div>
   );
