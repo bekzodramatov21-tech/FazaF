@@ -150,6 +150,162 @@ JSON:
   }
 });
 
+router.get('/audio/transcriptions', async (req, res) => {
+  try {
+    const userId = (req.query.userId as string) || 'demo-student';
+    const items = await listRecords(ModuleRecordModel, 'module_records', {
+      userId,
+      module: 'transcriber',
+    });
+    res.json({ items });
+  } catch (err) {
+    res.status(500).json({ error: 'Transkripsiyalarni olishda xatolik', details: String(err) });
+  }
+});
+
+router.post('/audio/transcribe', async (req, res) => {
+  try {
+    const {
+      title,
+      audioBase64,
+      mimeType = 'audio/webm',
+      rawTranscript,
+      language = 'uz',
+      userId = 'demo-student',
+    } = req.body as {
+      title?: string;
+      audioBase64?: string;
+      mimeType?: string;
+      rawTranscript?: string;
+      language?: 'uz' | 'ru' | 'en';
+      userId?: string;
+    };
+
+    if (!audioBase64 && !rawTranscript?.trim()) {
+      return res
+        .status(400)
+        .json({ error: 'Audio fayl yoki jonli ovoz matni yuborilishi shart' });
+    }
+
+    const effectiveTitle = title?.trim() || 'Audio transkripsiya';
+    const langLabel =
+      language === 'ru' ? 'rus' : language === 'en' ? 'ingliz' : "o'zbek";
+
+    let result: {
+      transcript: string;
+      summary: string;
+      keyPoints: string[];
+    } | null = null;
+
+    if (audioBase64) {
+      const apiKey = process.env.GEMINI_API_KEY_AUDIO || process.env.GEMINI_API_KEY;
+      if (apiKey) {
+        const cleanBase64 = audioBase64.includes(',')
+          ? audioBase64.split(',')[1]
+          : audioBase64;
+        for (const model of ['gemini-2.5-flash', 'gemini-2.5-pro']) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            const gRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: AbortSignal.timeout(45000),
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text: `Ushbu audioni (${langLabel} tilida) aniq va to'liq matnga aylantir (transkripsiya qil), punktuatsiyani to'g'ri qo'y va qisqa xulosa hamda asosiy nuqtalarni ajrat. Faqat JSON qaytar:
+{
+  "transcript": "To'liq matn...",
+  "summary": "Qisqa xulosa...",
+  "keyPoints": ["Asosiy nuqta 1", "Asosiy nuqta 2"]
+}`,
+                      },
+                      {
+                        inlineData: {
+                          mimeType,
+                          data: cleanBase64,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.2,
+                },
+              }),
+            });
+            if (gRes.ok) {
+              const gData = (await gRes.json()) as {
+                candidates?: { content?: { parts?: { text?: string }[] } }[];
+              };
+              const text = gData.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (text) {
+                result = JSON.parse(text);
+                break;
+              }
+            }
+          } catch {
+            // Try next model or fallback
+          }
+        }
+      }
+    }
+
+    if (!result && rawTranscript?.trim()) {
+      result = await generateJSON<{
+        transcript: string;
+        summary: string;
+        keyPoints: string[];
+      }>(
+        `Quyidagi ovozdan yozilgan xom matnni (${langLabel} tilida) imlo va punktuatsiya jihatidan to'g'rila, ravon shaklga keltir va qisqa xulosa hamda asosiy nuqtalarni ajrat:
+Matn: ${rawTranscript.slice(0, 8000)}
+JSON:
+{
+  "transcript": "To'g'rilangan to'liq matn...",
+  "summary": "Qisqa xulosa...",
+  "keyPoints": ["Asosiy nuqta 1", "Asosiy nuqta 2"]
+}`,
+        'Sen professional audio transkripsiya va matn muharriri AI san.',
+        () => ({
+          transcript: rawTranscript.trim(),
+          summary: `${effectiveTitle} bo'yicha ovozli yozuv matnga aylantirildi.`,
+          keyPoints: [
+            rawTranscript.trim().slice(0, 120) + (rawTranscript.length > 120 ? '...' : ''),
+          ],
+        }),
+        'audio'
+      );
+    }
+
+    if (!result) {
+      result = {
+        transcript:
+          rawTranscript?.trim() ||
+          'Audio fayl qabul qilindi. Aniq transkripsiya uchun GEMINI_API_KEY faol bo‘lishi kerak.',
+        summary: `${effectiveTitle} uchun transkripsiya yozuvi saqlandi.`,
+        keyPoints: ['Audio fayl muvaffaqiyatli yuklandi'],
+      };
+    }
+
+    const saved = await createRecord(ModuleRecordModel, 'module_records', {
+      userId,
+      module: 'transcriber',
+      title: effectiveTitle,
+      payload: {
+        ...result,
+        language,
+      },
+    });
+
+    res.status(201).json({ item: saved });
+  } catch (err) {
+    res.status(500).json({ error: 'Transkripsiya qilishda xatolik', details: String(err) });
+  }
+});
+
 // Module 8: AI Translator
 router.get('/translator', async (req, res) => {
   const userId = (req.query.userId as string) || 'demo-student';
