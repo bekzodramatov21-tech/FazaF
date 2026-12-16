@@ -80,7 +80,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-col h-full bg-slate-950/95 border-r border-slate-800/80 w-72">
       <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
+            style={{ background: 'linear-gradient(135deg, var(--accent-primary, #6366f1), var(--accent-secondary, #8b5cf6))' }}
+          >
             <GraduationCap className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -256,7 +259,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#070b14] text-slate-100">
+    <div className="min-h-screen flex bg-[var(--bg)] text-slate-100 transition-colors duration-300">
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{SidebarContent}</aside>
 
       {mobileOpen && (

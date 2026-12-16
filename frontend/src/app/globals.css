@@ -4,6 +4,8 @@
   --bg: #070b14;
   --surface: #0f172a;
   --border: rgba(148, 163, 184, 0.14);
+  --accent-primary: #6366f1;
+  --accent-secondary: #8b5cf6;
 }
 
 body {
