@@ -378,18 +378,26 @@ export default function SettingsPage() {
         </div>
 
         <div className="pt-2">
-          <button
-            type="button"
-            onClick={togglePro}
-            className={`w-full sm:w-auto px-6 py-3 rounded-2xl font-semibold text-sm transition flex items-center justify-center gap-2 ${
-              isPro
-                ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'
-                : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-amber-500/25'
-            }`}
-          >
-            <Crown className="w-4 h-4" />
-            {isPro ? 'PRO Obuna Faol (Bekor qilish)' : 'PRO Versiyani Faollashtirish — 29,000 so‘m/oy'}
-          </button>
+          {isPro ? (
+            <button
+              type="button"
+              onClick={togglePro}
+              className="w-full sm:w-auto px-6 py-3 rounded-2xl font-semibold text-sm transition flex items-center justify-center gap-2 bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30"
+            >
+              <Crown className="w-4 h-4" />
+              PRO Obuna Faol (Bekor qilish)
+            </button>
+          ) : (
+            <a
+              href="https://t.me/xswwvv"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto inline-flex px-6 py-3 rounded-2xl font-semibold text-sm transition items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-amber-500/25"
+            >
+              <Crown className="w-4 h-4" />
+              PRO Versiyani Faollashtirish — 29,000 so‘m/oy
+            </a>
+          )}
         </div>
       </section>
     </div>
