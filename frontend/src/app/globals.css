@@ -9,10 +9,31 @@
 }
 
 body {
-  background-color: var(--bg);
+  background-color: var(--bg) !important;
   color: #f8fafc;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+/* Dynamic Accent Overrides */
+html[data-accent="emerald"] .bg-indigo-600 { background-color: #059669 !important; }
+html[data-accent="emerald"] .hover\:bg-indigo-500:hover { background-color: #10b981 !important; }
+html[data-accent="emerald"] .text-indigo-400 { color: #34d399 !important; }
+
+html[data-accent="rose"] .bg-indigo-600 { background-color: #e11d48 !important; }
+html[data-accent="rose"] .hover\:bg-indigo-500:hover { background-color: #f43f5e !important; }
+html[data-accent="rose"] .text-indigo-400 { color: #fb7185 !important; }
+
+html[data-accent="amber"] .bg-indigo-600 { background-color: #d97706 !important; }
+html[data-accent="amber"] .hover\:bg-indigo-500:hover { background-color: #f59e0b !important; }
+html[data-accent="amber"] .text-indigo-400 { color: #fbbf24 !important; }
+
+html[data-accent="sky"] .bg-indigo-600 { background-color: #0284c7 !important; }
+html[data-accent="sky"] .hover\:bg-indigo-500:hover { background-color: #0ea5e9 !important; }
+html[data-accent="sky"] .text-indigo-400 { color: #38bdf8 !important; }
+
+html[data-accent="crimson"] .bg-indigo-600 { background-color: #dc2626 !important; }
+html[data-accent="crimson"] .hover\:bg-indigo-500:hover { background-color: #ef4444 !important; }
+html[data-accent="crimson"] .text-indigo-400 { color: #f87171 !important; }
 
 ::-webkit-scrollbar {
   width: 6px;
