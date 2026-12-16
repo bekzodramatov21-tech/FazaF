@@ -12,7 +12,7 @@ const router = Router();
 
 router.get('/', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const items = await listRecords(PlannerTaskModel, 'planner_tasks', { userId });
     res.json({ items });
   } catch (err) {

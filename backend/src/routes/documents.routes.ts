@@ -39,7 +39,7 @@ interface GeneratedDocPayload {
 
 router.get('/', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const items = await listRecords(DocumentItemModel, 'documents', { userId });
     res.json({ items });
   } catch (err) {
@@ -54,7 +54,6 @@ router.post('/generate', async (req, res) => {
       docType = 'referat',
       language = 'uz',
       sectionCount = 3,
-      userId = 'demo-student',
     } = req.body as {
       topic?: string;
       docType?: string;
@@ -131,7 +130,7 @@ Bo'limlar soni: ${count} ta.`,
     }));
 
     const saved = await createRecord(DocumentItemModel, 'documents', {
-      userId,
+      userId: req.userId || 'demo-student',
       title: generated.title,
       docType,
       topic,

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ISlide, PresentationItemModel, PresentationTheme } from '../models/PresentationItem';
 import {
+  buildTopicImageUrl,
   fetchTopicImageUrl,
   fetchWikipediaSummary,
   generateJSON,
@@ -23,7 +24,7 @@ interface GeneratedPresentation {
 
 router.get('/', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const items = await listRecords(PresentationItemModel, 'presentations', { userId });
     res.json({ items });
   } catch (err) {
@@ -140,12 +141,15 @@ JSON formati:
     );
 
     const slidesWithImages = await Promise.all(
-      (generated.slides || []).map(async (s) => {
+      (generated.slides || []).map(async (s, idx) => {
         const query =
           (s as ISlide & { imageQuery?: string }).imageQuery || `${topic} ${s.title}`;
-        const imageUrl = await fetchTopicImageUrl(query);
+        const imageUrl = (await fetchTopicImageUrl(query)) || buildTopicImageUrl(query);
+        const layouts = ['cover', 'split-right', 'split-left', 'cards', 'hero-top', 'timeline', 'stats', 'closing'];
+        const layout = s.layout || (idx === 0 ? 'cover' : idx === (generated.slides?.length || 1) - 1 ? 'closing' : layouts[(idx % 6) + 1]);
         return {
           ...s,
+          layout,
           imageUrl,
         };
       })

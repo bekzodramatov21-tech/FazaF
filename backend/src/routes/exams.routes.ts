@@ -21,7 +21,7 @@ interface GeneratedExam {
 
 router.get('/', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const items = await listRecords(ExamSessionModel, 'exams', { userId });
     res.json({ items });
   } catch (err) {

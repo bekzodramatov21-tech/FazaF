@@ -3,7 +3,8 @@ import { Router } from 'express';
 const router = Router();
 
 const WINDOW_MS = 3 * 60 * 60 * 1000; // 3 soat
-const MAX_IMAGES_PER_WINDOW = 3;
+const MAX_IMAGES_FREE = 3;
+const MAX_IMAGES_PRO = 7;
 
 interface UserQuota {
   windowStart: number;
@@ -27,6 +28,7 @@ async function callGeminiAssistant(params: {
   imageBase64?: string;
   imageMimeType?: string;
   history?: Array<{ role: 'user' | 'model'; text: string }>;
+  isPro?: boolean;
 }): Promise<{ reply: string; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY_ASSISTANT || process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -69,7 +71,9 @@ async function callGeminiAssistant(params: {
         systemInstruction: {
           parts: [
             {
-              text: "Sen FazaF AI Yordamchisan (ChatGPT darajasidagi aqlli, aniq va do'stona yordamchi). O'zbek tilida ravon, tushunarli va tuzilgan javob ber.",
+              text: params.isPro
+                ? "Sen FazaF PRO AI Yordamchisan. O'zbek tilida ravon, chuqur va professional javob ber. Agar foydalanuvchi prezentatsiya, referat/hujjat, imtihon testi, audio dars, konspekt, shaxsiy repetitor, reja, tarjima, ilmiy tadqiqot yoki til/ko'nikma mashqini yaratishni so'rasa, javobing oxirida mos ravishda quyidagi teglardan birini qo'sh: [[ACTION:presentation|MAVZU]], [[ACTION:document|MAVZU|referat]], [[ACTION:exam|MAVZU]], [[ACTION:audio|MAVZU]], [[ACTION:notes|MAVZU]], [[ACTION:tutor|MAVZU]], [[ACTION:planner|MAVZU]], [[ACTION:translator|MATN]], [[ACTION:research|MAVZU]], [[ACTION:skills|MAVZU]]."
+                : "Sen FazaF AI Yordamchisan (ChatGPT darajasidagi aqlli, aniq va do'stona yordamchi). O'zbek tilida ravon, tushunarli va tuzilgan javob ber.",
             },
           ],
         },
@@ -94,13 +98,15 @@ async function callGeminiAssistant(params: {
 }
 
 router.get('/status', (req, res) => {
-  const userId = (req.query.userId as string) || 'demo-student';
+  const userId = req.userId || 'demo-student';
+  const isPro = req.query.isPro === 'true';
+  const maxImages = isPro ? MAX_IMAGES_PRO : MAX_IMAGES_FREE;
   const { quota, resetAt } = getOrRefreshQuota(userId);
-  const remainingImages = Math.max(0, MAX_IMAGES_PER_WINDOW - quota.imagesUsed);
+  const remainingImages = Math.max(0, maxImages - quota.imagesUsed);
   const remainingSeconds = Math.max(0, Math.floor((resetAt - Date.now()) / 1000));
 
   res.json({
-    maxImages: MAX_IMAGES_PER_WINDOW,
+    maxImages,
     imagesUsed: quota.imagesUsed,
     remainingImages,
     windowResetAt: new Date(resetAt).toISOString(),
@@ -112,18 +118,20 @@ router.get('/status', (req, res) => {
 router.post('/chat', async (req, res) => {
   try {
     const {
-      userId = 'demo-student',
       message = '',
       imageBase64,
       imageMimeType,
       history = [],
+      isPro = false,
     } = req.body as {
-      userId?: string;
       message?: string;
       imageBase64?: string;
       imageMimeType?: string;
       history?: Array<{ role: 'user' | 'model'; text: string }>;
+      isPro?: boolean;
     };
+    const userId = req.userId || 'demo-student';
+    const maxImages = isPro ? MAX_IMAGES_PRO : MAX_IMAGES_FREE;
 
     if (!message.trim() && !imageBase64) {
       return res.status(400).json({ error: 'Xabar yoki rasm yuboring' });
@@ -132,9 +140,9 @@ router.post('/chat', async (req, res) => {
     const { quota, resetAt } = getOrRefreshQuota(userId);
 
     if (imageBase64) {
-      if (quota.imagesUsed >= MAX_IMAGES_PER_WINDOW) {
+      if (quota.imagesUsed >= maxImages) {
         return res.status(429).json({
-          error: '3 soatlik rasm tahlil limiti (3 ta) tugadi. Limit har 3 soatda yangilanadi.',
+          error: `3 soatlik rasm tahlil limiti (${maxImages} ta) tugadi. Limit har 3 soatda yangilanadi.`,
           remainingImages: 0,
           windowResetAt: new Date(resetAt).toISOString(),
         });
@@ -147,13 +155,14 @@ router.post('/chat', async (req, res) => {
       imageBase64,
       imageMimeType,
       history,
+      isPro,
     });
 
     res.json({
       reply,
       model,
-      remainingImages: Math.max(0, MAX_IMAGES_PER_WINDOW - quota.imagesUsed),
-      maxImages: MAX_IMAGES_PER_WINDOW,
+      remainingImages: Math.max(0, maxImages - quota.imagesUsed),
+      maxImages,
       windowResetAt: new Date(resetAt).toISOString(),
     });
   } catch (err) {

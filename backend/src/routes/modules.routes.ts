@@ -16,7 +16,7 @@ const router = Router();
 // Dashboard stats across all modules
 router.get('/dashboard/stats', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const [docs, presentations, exams, notes, tasks, chats, records] = await Promise.all([
       listRecords(DocumentItemModel, 'documents', { userId }),
       listRecords(PresentationItemModel, 'presentations', { userId }),
@@ -49,7 +49,7 @@ router.get('/dashboard/stats', async (req, res) => {
 
 // Module 4: AI Audio Teacher
 router.get('/audio', async (req, res) => {
-  const userId = (req.query.userId as string) || 'demo-student';
+  const userId = req.userId || 'demo-student';
   const items = await listRecords(ModuleRecordModel, 'module_records', {
     userId,
     moduleType: 'audio',
@@ -152,7 +152,7 @@ JSON:
 
 router.get('/audio/transcriptions', async (req, res) => {
   try {
-    const userId = (req.query.userId as string) || 'demo-student';
+    const userId = req.userId || 'demo-student';
     const items = await listRecords(ModuleRecordModel, 'module_records', {
       userId,
       module: 'transcriber',
@@ -308,7 +308,7 @@ JSON:
 
 // Module 8: AI Translator
 router.get('/translator', async (req, res) => {
-  const userId = (req.query.userId as string) || 'demo-student';
+  const userId = req.userId || 'demo-student';
   const items = await listRecords(ModuleRecordModel, 'module_records', {
     userId,
     moduleType: 'translator',
@@ -417,7 +417,7 @@ router.get('/translator/:id/export/docx', async (req, res) => {
 
 // Module 9: AI Research Assistant
 router.get('/research', async (req, res) => {
-  const userId = (req.query.userId as string) || 'demo-student';
+  const userId = req.userId || 'demo-student';
   const items = await listRecords(ModuleRecordModel, 'module_records', {
     userId,
     moduleType: 'research',
@@ -505,7 +505,7 @@ JSON:
 
 // Module 10: AI Language & Skills Tutor
 router.get('/skills', async (req, res) => {
-  const userId = (req.query.userId as string) || 'demo-student';
+  const userId = req.userId || 'demo-student';
   const items = await listRecords(ModuleRecordModel, 'module_records', {
     userId,
     moduleType: 'skills',

@@ -12,7 +12,7 @@ import {
   Loader2,
   User,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getUserStorageKey } from '@/lib/api';
 
 interface ChatMsg {
   id: string;
@@ -139,6 +139,7 @@ export default function AssistantPage() {
         role: m.role,
         text: m.text,
       }));
+      const isPro = typeof window !== 'undefined' && localStorage.getItem(getUserStorageKey('fazaf_pro')) === 'true';
       const response = await fetch('/api/assistant/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -147,6 +148,7 @@ export default function AssistantPage() {
           imageBase64: sentImageBase64 || undefined,
           imageMimeType: sentImageBase64 ? sentMime : undefined,
           history,
+          isPro,
         }),
       });
       const res = (await response.json()) as {

@@ -23,8 +23,11 @@ import {
   Bot,
   LogIn,
   LogOut,
+  Settings,
+  Crown,
 } from 'lucide-react';
-import { apiFetch, API_URL, HealthInfo } from '@/lib/api';
+import { apiFetch, API_URL, getUserStorageKey, HealthInfo } from '@/lib/api';
+import { applyThemeToDocument } from '@/lib/theme';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Bosh sahifa', icon: LayoutDashboard },
@@ -39,6 +42,7 @@ const NAV_ITEMS = [
   { href: '/translator', label: '8. AI Translator', icon: Languages },
   { href: '/research', label: '9. AI Research Assistant', icon: Microscope },
   { href: '/skills', label: '10. AI Language & Skills', icon: Sparkles },
+  { href: '/settings', label: 'Profil va Sozlamalar', icon: Settings },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -47,19 +51,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string; avatar?: string } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [isPro, setIsPro] = useState(false);
 
   useEffect(() => {
     apiFetch<HealthInfo>('/health')
       .then(setHealth)
       .catch(() => setHealth(null));
-    try {
-      const saved = localStorage.getItem('fazaf_user');
-      if (saved) setUser(JSON.parse(saved));
-    } catch {
-      // ignore
-    } finally {
-      setAuthChecked(true);
-    }
+    const syncUserAndTheme = () => {
+      try {
+        const saved = localStorage.getItem('fazaf_user');
+        if (saved) setUser(JSON.parse(saved));
+        const rawSettings = localStorage.getItem(getUserStorageKey('fazaf_settings'));
+        if (rawSettings) {
+          applyThemeToDocument(JSON.parse(rawSettings));
+        }
+        setIsPro(localStorage.getItem(getUserStorageKey('fazaf_pro')) === 'true');
+      } catch {
+        // ignore
+      }
+    };
+    syncUserAndTheme();
+    setAuthChecked(true);
+    window.addEventListener('fazaf-settings-updated', syncUserAndTheme);
+    return () => window.removeEventListener('fazaf-settings-updated', syncUserAndTheme);
   }, []);
 
   const SidebarContent = (
@@ -76,6 +90,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <button
           onClick={() => setMobileOpen(false)}
+          aria-label="Menyuni yopish"
           className="lg:hidden p-1.5 text-slate-400 hover:text-white"
         >
           <X className="w-5 h-5" />
@@ -255,6 +270,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <header className="lg:hidden sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setMobileOpen(true)}
+            aria-label="Menyuni ochish"
             className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
           >
             <Menu className="w-5 h-5" />

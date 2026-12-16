@@ -12,6 +12,7 @@ import plannerRoutes from './routes/planner.routes';
 import modulesRoutes from './routes/modules.routes';
 import authRoutes from './routes/auth.routes';
 import assistantRoutes from './routes/assistant.routes';
+import { attachUserMiddleware } from './middleware/auth.middleware';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -23,6 +24,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '10mb' }));
+app.use('/api', attachUserMiddleware);
 
 app.get('/api/health', (_req, res) => {
   res.json({
