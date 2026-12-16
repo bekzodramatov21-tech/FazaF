@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, API_URL, getUserStorageKey, HealthInfo } from '@/lib/api';
 import { applyThemeToDocument } from '@/lib/theme';
+import { AppLang, UI_TEXTS } from '@/lib/i18n';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Bosh sahifa', icon: LayoutDashboard },
@@ -52,6 +53,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<{ name: string; email: string; avatar?: string } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [isPro, setIsPro] = useState(false);
+  const [lang, setLang] = useState<AppLang>('uz');
 
   useEffect(() => {
     apiFetch<HealthInfo>('/health')
@@ -63,7 +65,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         if (saved) setUser(JSON.parse(saved));
         const rawSettings = localStorage.getItem(getUserStorageKey('fazaf_settings'));
         if (rawSettings) {
-          applyThemeToDocument(JSON.parse(rawSettings));
+          const parsed = JSON.parse(rawSettings);
+          applyThemeToDocument(parsed);
+          if (parsed.language && ['uz', 'en', 'ru'].includes(parsed.language)) {
+            setLang(parsed.language);
+          }
         }
         setIsPro(localStorage.getItem(getUserStorageKey('fazaf_pro')) === 'true');
       } catch {
@@ -75,6 +81,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('fazaf-settings-updated', syncUserAndTheme);
     return () => window.removeEventListener('fazaf-settings-updated', syncUserAndTheme);
   }, []);
+
+  const t = UI_TEXTS[lang] || UI_TEXTS.uz;
+  const navItems = [
+    { href: '/', label: t.nav.home, icon: LayoutDashboard },
+    { href: '/assistant', label: t.nav.assistant, icon: Bot },
+    { href: '/documents', label: t.nav.documents, icon: FileText },
+    { href: '/presentations', label: t.nav.presentations, icon: Presentation },
+    { href: '/exams', label: t.nav.exams, icon: Target },
+    { href: '/audio', label: t.nav.audio, icon: Headphones },
+    { href: '/notes', label: t.nav.notes, icon: NotebookPen },
+    { href: '/tutor', label: t.nav.tutor, icon: GraduationCap },
+    { href: '/planner', label: t.nav.planner, icon: CalendarDays },
+    { href: '/translator', label: t.nav.translator, icon: Languages },
+    { href: '/research', label: t.nav.research, icon: Microscope },
+    { href: '/skills', label: t.nav.skills, icon: Sparkles },
+    { href: '/settings', label: t.nav.settings, icon: Settings },
+  ];
 
   const SidebarContent = (
     <div className="flex flex-col h-full bg-slate-950/95 border-r border-slate-800/80 w-72">
@@ -88,7 +111,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <div className="font-bold text-lg tracking-tight text-white">FazaF AI</div>
-            <div className="text-[11px] text-slate-400">Talabalar Platformasi</div>
+            <div className="text-[11px] text-slate-400">{t.platformSubtitle}</div>
           </div>
         </Link>
         <button
@@ -101,7 +124,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
           if (pathname === '/auth/callback') {
